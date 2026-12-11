@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CotizaPro — Cotizaciones, Inventario Excel, Correo y Bluetooth</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- SheetJS para leer y exportar archivos Excel (.xlsx, .xls, .csv) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="js/storage.js" defer></script>
+  <script src="js/excel.js" defer></script>
+  <script src="js/bluetooth.js" defer></script>
+  <script src="js/email.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+<!-- PANTALLA DE INICIO DE SESIÓN -->
+  <div class="login-screen no-print" id="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-logo" aria-hidden="true">CP</div>
+        <div>
+          <div class="login-title">CotizaPro</div>
+          <div class="login-sub">Acceso restringido</div>
+        </div>
+      </div>
+
+      <form id="login-form" class="stack-form" autocomplete="on">
+        <div class="form-group">
+          <label for="login-username">Usuario</label>
+          <input type="text" id="login-username" name="username" autocomplete="username" required autofocus />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Contraseña</label>
+          <input type="password" id="login-password" name="current-password" autocomplete="current-password" required />
+        </div>
+        <div class="login-error" id="login-error" hidden></div>
+        <button class="btn btn-primary btn-full" type="submit">Iniciar sesión</button>
+      </form>
+    </div>
+  </div>
+	
+
+  <div class="app-shell" hidden>
+    <!-- Barra lateral de navegación -->
+    <aside class="sidebar no-print" aria-label="Navegación principal">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">CP</div>
+        <div>
+          <div class="brand-name">CotizaPro</div>
+          <div class="brand-sub">Gestión Comercial</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-btn active" data-tab="quotes" type="button">
+          <span class="nav-icon">🧾</span>
+          <span>Nueva Cotización</span>
+        </button>
+        <button class="nav-btn" data-tab="inventory" type="button">
+          <span class="nav-icon">📊</span>
+          <span>Inventario Excel</span>
+        </button>
+        <button class="nav-btn" data-tab="email-templates" type="button">
+          <span class="nav-icon">✉️</span>
+          <span>Plantillas de Correo</span>
+        </button>
+        <button class="nav-btn" data-tab="settings" type="button">
+          <span class="nav-icon">🖨️</span>
+          <span>Bluetooth y Ajustes</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="bt-pill" id="sidebar-bt-status">
+          <span class="dot dot-offline" id="bt-status-dot"></span>
+          <span id="bt-status-text">Impresora desconectada</span>
+        </div>
+	<button class="btn btn-outline btn-sm btn-full" id="btn-logout" type="button">
+          Cerrar sesión
+        </button>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <main class="main-content">
+      <header class="topbar no-print">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Abrir menú">☰</button>
+          <h1 class="page-title" id="page-title">Nueva Cotización</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="pill-info" id="inventory-pill">0 productos</span>
+          <span class="pill-info" id="company-pill">Mi Empresa</span>
+        </div>
+      </header>
+
+      <!-- TAB 1: COTIZACIONES -->
+      <section class="tab-panel active" id="tab-quotes">
+        <!-- Barra de botones para mostrar/minimizar secciones -->
+        <div class="quick-dock no-print" role="toolbar" aria-label="Secciones de cotización">
+          <button class="dock-btn" type="button" data-toggle-panel="panel-client" aria-expanded="false">
+            <span class="dock-icon">👤</span>
+            <span class="dock-text">
+              <strong>Cliente y Notas</strong>
+              <small id="dock-client-summary">Sin cliente</small>
+            </span>
+            <span class="dock-chevron">▾</span>
+          </button>
+
+          <button class="dock-btn" type="button" data-toggle-panel="panel-catalog" aria-expanded="false">
+            <span class="dock-icon">📦</span>
+            <span class="dock-text">
+              <strong>Catálogo Inventario</strong>
+              <small id="dock-catalog-summary">Agregar productos</small>
+            </span>
+            <span class="dock-chevron">▾</span>
+          </button>
+        </div>
+
+        <div class="quote-layout no-print">
+          <!-- Columna izquierda: formulario y catálogo -->
+          <div class="quote-builder">
+            <!-- Datos del cliente y cotización (minimizado por defecto) -->
+            <div class="card collapsible-panel" id="panel-client" hidden>
+              <div class="card-header">
+                <h2>Datos del Cliente y Condiciones</h2>
+                <button class="btn btn-ghost btn-sm" type="button" data-close-panel="panel-client">Minimizar ▴</button>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="client-name">Cliente / Razón Social *</label>
+                  <input type="text" id="client-name" placeholder="Ej. Comercializadora del Sur S.A." />
+                </div>
+                <div class="form-group">
+                  <label for="client-email">Correo del Cliente</label>
+                  <input type="email" id="client-email" placeholder="cliente@empresa.com" />
+                </div>
+                <div class="form-group">
+                  <label for="client-phone">Teléfono</label>
+                  <input type="tel" id="client-phone" placeholder="+52 55 1234 5678" />
+                </div>
+                <div class="form-group">
+                  <label for="quote-valid-days">Validez (días)</label>
+                  <input type="number" id="quote-valid-days" min="1" max="365" value="15" />
+                </div>
+                <div class="form-group form-span-2">
+                  <label for="quote-notes">Notas / Condiciones comerciales</label>
+                  <textarea id="quote-notes" rows="2" placeholder="Tiempo de entrega, forma de pago, garantía..."></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Agregar productos del inventario (minimizado por defecto) -->
+            <div class="card collapsible-panel" id="panel-catalog" hidden>
+              <div class="card-header">
+                <h2>Agregar Productos del Inventario</h2>
+                <div class="header-actions">
+                  <button class="btn btn-ghost btn-sm" id="btn-add-custom-item" type="button">+ Ítem manual</button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-close-panel="panel-catalog">Minimizar ▴</button>
+                </div>
+              </div>
+              <div class="search-bar-row">
+                <input type="search" id="quote-product-search" placeholder="Buscar por código, nombre o categoría..." />
+              </div>
+              <div class="quick-products-list" id="quick-products-list">
+                <!-- Renderizado dinámico -->
+              </div>
+            </div>
+
+            <!-- Ítems en la cotización -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Detalle de la Cotización</h2>
+                <span class="muted" id="quote-items-count">0 ítems</span>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table" id="quote-items-table">
+                  <thead>
+                    <tr>
+                      <th>Producto</th>
+                      <th class="num">Precio Unit.</th>
+                      <th class="num">Cant.</th>
+                      <th class="num">Desc. %</th>
+                      <th class="num">Importe</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="quote-items-tbody">
+                    <tr class="empty-row">
+                      <td colspan="6">Agrega productos desde el inventario o usa "+ Ítem manual".</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="quote-totals-bar">
+                <div class="totals-options">
+                  <label class="checkbox-inline">
+                    <input type="checkbox" id="quote-apply-tax" checked />
+                    Aplicar impuesto (<span id="tax-rate-label">16</span>%)
+                  </label>
+                  <label class="checkbox-inline">
+                    <input type="checkbox" id="quote-deduct-stock" />
+                    Descontar stock al aprobar/guardar
+                  </label>
+                </div>
+                <div class="totals-numbers">
+                  <div class="total-line"><span>Subtotal:</span><strong id="quote-subtotal">$0.00</strong></div>
+                  <div class="total-line"><span>Descuentos:</span><strong id="quote-discount-total">-$0.00</strong></div>
+                  <div class="total-line" id="quote-tax-row"><span>Impuesto:</span><strong id="quote-tax-total">$0.00</strong></div>
+                  <div class="total-line grand"><span>Total:</span><strong id="quote-grand-total">$0.00</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Columna derecha: Vista previa y acciones -->
+          <div class="quote-sidebar">
+            <div class="card sticky-card">
+              <div class="card-header">
+                <div class="header-actions">
+                  <h2>Acciones</h2>
+                  <span class="folio-tag" id="quote-folio-display">COT-0001</span>
+                </div>
+                <select id="quote-status-select" class="select-sm" aria-label="Estado de cotización">
+                  <option value="Borrador">Borrador</option>
+                  <option value="Enviada">Enviada</option>
+                  <option value="Aprobada">Aprobada</option>
+                </select>
+              </div>
+
+              <div class="action-stack">
+                <button class="btn btn-outline btn-full" id="btn-new-quote" type="button">
+                  ✨ Nueva Cotización
+                </button>
+                <button class="btn btn-primary btn-full" id="btn-save-quote" type="button">
+                  💾 Guardar Cotización
+                </button>
+                <button class="btn btn-accent btn-full" id="btn-open-email-modal" type="button">
+                  ✉️ Redactar y Enviar Correo
+                </button>
+
+                <!-- Opciones de impresión minimizadas a botón -->
+                <button class="btn btn-dark btn-full toggle-sub-btn" type="button" data-toggle-panel="panel-print-options" aria-expanded="false">
+                  <span>🖨️ Opciones de Impresión</span>
+                  <span class="dock-chevron">▾</span>
+                </button>
+                <div class="sub-panel collapsible-panel" id="panel-print-options" hidden>
+                  <button class="btn btn-dark btn-full" id="btn-print-bt" type="button">
+                    🔵 Imprimir en Bluetooth (ESC/POS)
+                  </button>
+                  <div class="print-mode-row">
+                    <button class="btn btn-outline btn-sm" id="btn-print-a4" type="button">
+                      🖨️ Carta / PDF
+                    </button>
+                    <button class="btn btn-outline btn-sm" id="btn-print-ticket-os" type="button">
+                      🧾 Ticket OS
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Vista previa ticket minimizada a botón -->
+                <button class="btn btn-outline btn-full toggle-sub-btn" type="button" data-toggle-panel="panel-ticket-preview" aria-expanded="false">
+                  <span>🧾 Ver Vista Previa Ticket</span>
+                  <span class="dock-chevron">▾</span>
+                </button>
+              </div>
+
+              <div class="mini-preview-box collapsible-panel" id="panel-ticket-preview" hidden>
+                <div class="mini-preview-title">
+                  <span>Vista rápida del ticket</span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-close-panel="panel-ticket-preview">Ocultar ▴</button>
+                </div>
+                <pre class="ticket-ascii" id="ticket-ascii-preview"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Área imprimible (visible solo al imprimir con window.print) -->
+        <div id="printable-area" class="print-only"></div>
+      </section>
+
+      <!-- TAB 2: INVENTARIO EXCEL -->
+      <section class="tab-panel" id="tab-inventory">
+        <div class="card no-print">
+          <div class="card-header">
+            <div>
+              <h2>Inventario desde Hoja de Cálculo (Excel)</h2>
+              <p class="muted">Importa tu archivo .xlsx, .xls o .csv, edita existencias o precios y vuelve a exportarlo a Excel.</p>
+            </div>
+            <div class="header-actions wrap">
+              <button class="btn btn-dark" id="btn-add-product" type="button">+ Nuevo Producto</button>
+              <button class="btn btn-outline" id="btn-open-history" type="button">
+                📁 Historial (<span id="history-count-badge">0</span>)
+              </button>
+              <div class="dropdown" id="inventory-actions-dropdown">
+                <button class="btn btn-primary toggle-sub-btn" id="btn-inventory-actions" type="button" aria-expanded="false" aria-haspopup="true">
+                  <span>⚙️ Acciones</span>
+                  <span class="dock-chevron">▾</span>
+                </button>
+                <div class="dropdown-menu collapsible-panel" id="inventory-actions-menu" hidden>
+                  <label class="dropdown-item file-label">
+                    📥 Importar Excel (.xlsx / .csv)
+                    <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" hidden />
+                  </label>
+                  <button class="dropdown-item" id="btn-export-excel" type="button">
+                    📤 Exportar a Excel (.xlsx)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="inventory-toolbar">
+            <input type="search" id="inventory-search" placeholder="Buscar producto por código, nombre o categoría..." />
+            <select id="inventory-category-filter" aria-label="Filtrar por categoría">
+              <option value="">Todas las categorías</option>
+            </select>
+            <span class="muted" id="inventory-summary-text">0 productos</span>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Código / SKU</th>
+                  <th>Producto</th>
+                  <th>Categoría</th>
+                  <th>Unidad</th>
+                  <th class="num">Precio</th>
+                  <th class="num">Stock</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="inventory-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA HISTORIAL (se abre desde Inventario Excel) -->
+      <section class="tab-panel" id="tab-history">
+        <div class="card no-print">
+          <div class="card-header">
+            <div>
+              <h2>Historial de Cotizaciones</h2>
+              <p class="muted">Carga, edita, reimprime o reenvía por correo cotizaciones guardadas.</p>
+            </div>
+            <div class="header-actions wrap">
+              <input type="search" id="history-search" placeholder="Buscar por folio o cliente..." class="search-compact" />
+              <button class="btn btn-outline btn-sm" id="btn-back-to-inventory" type="button">← Volver a Inventario</button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Folio</th>
+                  <th>Fecha</th>
+                  <th>Cliente</th>
+                  <th>Estado</th>
+                  <th class="num">Ítems</th>
+                  <th class="num">Total</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PLANTILLAS DE CORREO -->
+      <section class="tab-panel" id="tab-email-templates">
+        <div class="two-col-grid no-print">
+          <div class="card">
+            <div class="card-header">
+              <h2>Plantillas Configurables</h2>
+              <button class="btn btn-primary btn-sm" id="btn-new-template" type="button">+ Nueva Plantilla</button>
+            </div>
+            <p class="muted">Crea y edita mensajes reutilizables. Antes de cada envío también podrás editar el correo libremente.</p>
+            <div class="template-list" id="email-template-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Editor de Plantilla</h2>
+              <button class="btn btn-ghost btn-sm" id="btn-delete-template" type="button">Eliminar</button>
+            </div>
+            <form id="template-editor-form" class="stack-form">
+              <input type="hidden" id="tpl-id" />
+              <div class="form-group">
+                <label for="tpl-name">Nombre de la plantilla</label>
+                <input type="text" id="tpl-name" required placeholder="Ej. Cotización Formal" />
+              </div>
+              <div class="form-group">
+                <label for="tpl-subject">Asunto del correo</label>
+                <input type="text" id="tpl-subject" required placeholder="Cotización {{folio}} - {{empresa}}" />
+              </div>
+              <div class="form-group">
+                <label>Variables disponibles (clic para insertar en el cuerpo):</label>
+                <div class="var-chips" id="tpl-var-chips">
+                  <button type="button" class="chip" data-var="{{cliente}}">{{cliente}}</button>
+                  <button type="button" class="chip" data-var="{{folio}}">{{folio}}</button>
+                  <button type="button" class="chip" data-var="{{fecha}}">{{fecha}}</button>
+                  <button type="button" class="chip" data-var="{{validez}}">{{validez}}</button>
+                  <button type="button" class="chip" data-var="{{total}}">{{total}}</button>
+                  <button type="button" class="chip" data-var="{{subtotal}}">{{subtotal}}</button>
+                  <button type="button" class="chip" data-var="{{impuesto}}">{{impuesto}}</button>
+                  <button type="button" class="chip" data-var="{{detalle_items}}">{{detalle_items}}</button>
+                  <button type="button" class="chip" data-var="{{notas}}">{{notas}}</button>
+                  <button type="button" class="chip" data-var="{{empresa}}">{{empresa}}</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="tpl-body">Cuerpo del mensaje</label>
+                <textarea id="tpl-body" rows="12" required></textarea>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">Guardar Plantilla</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: BLUETOOTH Y AJUSTES -->
+      <section class="tab-panel" id="tab-settings">
+        <div class="two-col-grid no-print">
+          <!-- Impresora Bluetooth -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Impresora Térmica Bluetooth (ESC/POS)</h2>
+              <span class="pill-info" id="bt-compat-badge">Verificando...</span>
+            </div>
+            <p class="muted">
+              Conecta impresoras térmicas BLE (58mm / 80mm) mediante Web Bluetooth (Chrome/Edge en <code>localhost</code> o HTTPS).
+              Si tu impresora está emparejada en Windows/Android como impresora del sistema, también puedes usar "Imprimir Ticket OS".
+            </p>
+            <div class="stack-form">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="cfg-printer-width">Ancho de papel</label>
+                  <select id="cfg-printer-width">
+                    <option value="32">58 mm (32 caracteres)</option>
+                    <option value="48">80 mm (48 caracteres)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="cfg-printer-cut">Corte automático al finalizar</label>
+                  <select id="cfg-printer-cut">
+                    <option value="true">Sí (comando ESC/POS cut)</option>
+                    <option value="false">No</option>
+                  </select>
+                </div>
+              </div>
+
+              <button class="btn btn-outline btn-sm toggle-sub-btn" type="button" data-toggle-panel="panel-bt-advanced" aria-expanded="false">
+                <span>⚙️ Opciones avanzadas BLE (UUIDs)</span>
+                <span class="dock-chevron">▾</span>
+              </button>
+              <div class="form-grid collapsible-panel" id="panel-bt-advanced" hidden>
+                <div class="form-group">
+                  <label for="cfg-bt-service">UUID Servicio BLE (opcional)</label>
+                  <input type="text" id="cfg-bt-service" placeholder="Auto (000018f0-0000-1000-8000-00805f9b34fb)" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-bt-char">UUID Característica Escritura (opcional)</label>
+                  <input type="text" id="cfg-bt-char" placeholder="Auto (detectar writable)" />
+                </div>
+              </div>
+              <div class="header-actions wrap">
+                <button class="btn btn-dark" id="btn-bt-connect" type="button">🔵 Conectar Impresora BLE</button>
+                <button class="btn btn-outline" id="btn-bt-test" type="button">🧾 Imprimir Ticket de Prueba</button>
+                <button class="btn btn-ghost" id="btn-bt-disconnect" type="button">Desconectar</button>
+              </div>
+              <div class="bt-log" id="bt-log-box">Estado: Sin dispositivo conectado.</div>
+            </div>
+          </div>
+
+          <!-- Empresa y Correo -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Datos de Empresa y Envío de Correo</h2>
+            </div>
+            <form id="settings-form" class="stack-form">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="cfg-company-name">Nombre de tu empresa</label>
+                  <input type="text" id="cfg-company-name" placeholder="Mi Empresa S.A." />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-company-rfc">RFC / NIT / ID Fiscal</label>
+                  <input type="text" id="cfg-company-rfc" placeholder="XAXX010101000" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-company-phone">Teléfono de empresa</label>
+                  <input type="text" id="cfg-company-phone" placeholder="+52 55 0000 0000" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-company-email">Correo remitente</label>
+                  <input type="email" id="cfg-company-email" placeholder="ventas@miempresa.com" />
+                </div>
+                <div class="form-group form-span-2">
+                  <label for="cfg-company-address">Dirección / Pie de ticket</label>
+                  <input type="text" id="cfg-company-address" placeholder="Av. Principal 123, Ciudad" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-currency">Símbolo de moneda</label>
+                  <input type="text" id="cfg-currency" value="$" maxlength="5" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-tax-rate">Impuesto por defecto (%)</label>
+                  <input type="number" id="cfg-tax-rate" min="0" max="100" step="0.1" value="16" />
+                </div>
+              </div>
+
+              <button class="btn btn-outline btn-sm toggle-sub-btn" type="button" data-toggle-panel="panel-emailjs-config" aria-expanded="false">
+                <span>📧 Configurar Envío Directo (EmailJS)</span>
+                <span class="dock-chevron">▾</span>
+              </button>
+              <div class="collapsible-panel stack-form" id="panel-emailjs-config" hidden>
+                <p class="muted small">
+                  Sin configurar EmailJS, el botón de correo abre tu cliente de correo (<code>mailto:</code>) o Gmail Web con el texto ya redactado.
+                  Si agregas tus credenciales gratuitas de EmailJS, los correos se enviarán directamente sin salir de la app.
+                </p>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="cfg-emailjs-service">EmailJS Service ID</label>
+                    <input type="text" id="cfg-emailjs-service" placeholder="service_xxxxxx" />
+                  </div>
+                  <div class="form-group">
+                    <label for="cfg-emailjs-template">EmailJS Template ID</label>
+                    <input type="text" id="cfg-emailjs-template" placeholder="template_xxxxxx" />
+                  </div>
+                  <div class="form-group form-span-2">
+                    <label for="cfg-emailjs-public">EmailJS Public Key</label>
+                    <input type="text" id="cfg-emailjs-public" placeholder="tu_public_key" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">💾 Guardar Ajustes</button>
+                <button class="btn btn-danger-outline" id="btn-reset-demo" type="button">Restaurar datos demo</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: REDACTAR Y EDITAR CORREO ANTES DE ENVIAR -->
+  <div class="modal-backdrop no-print" id="email-modal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Redactar y Editar Correo</h3>
+        <button class="modal-close" data-close-modal="email-modal" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="email-template-picker">Cargar plantilla</label>
+            <select id="email-template-picker"></select>
+          </div>
+          <div class="form-group">
+            <label for="email-to">Para (correo del cliente) *</label>
+            <input type="email" id="email-to" placeholder="cliente@empresa.com" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="email-subject">Asunto (editable)</label>
+          <input type="text" id="email-subject" />
+        </div>
+        <div class="form-group">
+          <label for="email-body">Mensaje (puedes redactar y editar libremente)</label>
+          <textarea id="email-body" rows="11"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer wrap">
+        <button class="btn btn-ghost" id="btn-copy-email" type="button">📋 Copiar texto</button>
+        <button class="btn btn-outline" id="btn-send-mailto" type="button">📨 Abrir app de correo</button>
+        <button class="btn btn-outline" id="btn-send-gmail" type="button">🌐 Abrir en Gmail</button>
+        <button class="btn btn-primary" id="btn-send-emailjs" type="button">🚀 Enviar directo (EmailJS)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGREGAR / EDITAR PRODUCTO DE INVENTARIO -->
+  <div class="modal-backdrop no-print" id="product-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="product-modal-title">Producto</h3>
+        <button class="modal-close" data-close-modal="product-modal" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="product-form" class="modal-body stack-form">
+        <input type="hidden" id="prod-id" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="prod-sku">Código / SKU *</label>
+            <input type="text" id="prod-sku" required />
+          </div>
+          <div class="form-group">
+            <label for="prod-unit">Unidad</label>
+            <input type="text" id="prod-unit" value="pza" placeholder="pza, kg, caja..." />
+          </div>
+          <div class="form-group form-span-2">
+            <label for="prod-name">Nombre / Descripción *</label>
+            <input type="text" id="prod-name" required />
+          </div>
+          <div class="form-group">
+            <label for="prod-category">Categoría</label>
+            <input type="text" id="prod-category" placeholder="General" />
+          </div>
+          <div class="form-group">
+            <label for="prod-price">Precio Unitario *</label>
+            <input type="number" id="prod-price" step="0.01" min="0" required />
+          </div>
+          <div class="form-group">
+            <label for="prod-stock">Stock disponible *</label>
+            <input type="number" id="prod-stock" step="1" min="0" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close-modal="product-modal" type="button">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Guardar Producto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Contenedor de notificaciones Toast -->
+  <div class="toast-container no-print" id="toast-container" aria-live="polite"></div>
+</body>
+</html>
